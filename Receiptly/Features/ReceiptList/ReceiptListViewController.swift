@@ -7,7 +7,9 @@ final class ReceiptListViewController: UIViewController {
     private enum Section { case main }
 
     var onAdd: (() -> Void)?
-    var onExport: (() -> Void)?
+    /// Passes the tapped bar-button item so the coordinator can anchor an iPad
+    /// popover from it.
+    var onExport: ((UIBarButtonItem) -> Void)?
     var onSelect: ((Receipt) -> Void)?
 
     private let viewModel: ReceiptListViewModel
@@ -209,8 +211,8 @@ final class ReceiptListViewController: UIViewController {
         onAdd?()
     }
 
-    @objc private func exportTapped() {
-        onExport?()
+    @objc private func exportTapped(_ sender: UIBarButtonItem) {
+        onExport?(sender)
     }
 }
 

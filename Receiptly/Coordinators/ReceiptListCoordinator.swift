@@ -17,7 +17,7 @@ final class ReceiptListCoordinator: Coordinator {
         let viewModel = ReceiptListViewModel(store: dependencies.receiptStore)
         let listVC = ReceiptListViewController(viewModel: viewModel, currencyCode: dependencies.currencyCode)
         listVC.onAdd = { [weak self] in self?.startScanFlow() }
-        listVC.onExport = { [weak self] in self?.exportCSV() }
+        listVC.onExport = { [weak self] sender in self?.exportCSV(from: sender) }
         listVC.onSelect = { [weak self] receipt in self?.showEdit(receipt) }
         navigationController.setViewControllers([listVC], animated: false)
     }
@@ -58,9 +58,41 @@ final class ReceiptListCoordinator: Coordinator {
 
     // MARK: - Export
 
-    private func exportCSV() {
+    /// Asks the user which date range to export, then shares the filtered CSV.
+    private func exportCSV(from sender: UIBarButtonItem) {
         let receipts = dependencies.receiptStore.allReceipts()
-        let csv = dependencies.csvExporter.makeCSV(from: receipts)
+        let calendar = Calendar.current
+        let currentYear = calendar.component(.year, from: Date())
+
+        let sheet = UIAlertController(
+            title: "Export receipts",
+            message: "Choose which receipts to include.",
+            preferredStyle: .actionSheet
+        )
+        sheet.addAction(UIAlertAction(title: "All receipts", style: .default) { [weak self] _ in
+            self?.share(scope: .allTime, receipts: receipts)
+        })
+        sheet.addAction(UIAlertAction(title: "This month", style: .default) { [weak self] _ in
+            self?.share(scope: .month(of: Date()), receipts: receipts)
+        })
+        sheet.addAction(UIAlertAction(title: "Tax year \(currentYear)", style: .default) { [weak self] _ in
+            self?.share(scope: .taxYear(currentYear), receipts: receipts)
+        })
+        sheet.addAction(UIAlertAction(title: "Tax year \(currentYear - 1)", style: .default) { [weak self] _ in
+            self?.share(scope: .taxYear(currentYear - 1), receipts: receipts)
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+
+        // Required so the action sheet has an anchor when shown as a popover on iPad.
+        sheet.popoverPresentationController?.barButtonItem = sender
+        navigationController.present(sheet, animated: true)
+    }
+
+    /// Filters the receipts to the chosen scope, writes a temp CSV, and presents
+    /// the share sheet.
+    private func share(scope: ReceiptExportScope, receipts: [Receipt]) {
+        let filtered = scope.filter(receipts)
+        let csv = dependencies.csvExporter.makeCSV(from: filtered)
 
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("receipts.csv")
         do {

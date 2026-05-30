@@ -127,7 +127,7 @@ Date,Merchant,Category,Amount,Currency
 **Features:**
 - RFC-4180 compliant (quoted fields if contains comma/quote/newline)
 - Decimal amounts always 2 places, no grouping (machine-parseable)
-- Filterable by date range, category, tax year (in coordinator)
+- Scoped at export time via an action sheet — **all receipts**, **this month**, or a **tax year** (current or previous). Scoping is a pure value type (`ReceiptExportScope`) with unit tests.
 - Exported via `UIActivityViewController` (share sheet)
 
 ---
@@ -325,7 +325,7 @@ xcodebuild test \
 
 ### 6. Export
 
-- **CSV output** with date-range, category, and year filters (via coordinator)
+- **CSV output** scoped at export time to all receipts, the current month, or a tax year (via coordinator action sheet)
 - **Share sheet** (`UIActivityViewController`) for email, AirDrop, save to Files
 - **RFC-4180 compliance** (proper escaping for special characters)
 
