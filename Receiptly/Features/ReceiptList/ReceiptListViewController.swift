@@ -134,6 +134,13 @@ final class ReceiptListViewController: UIViewController {
                 self?.apply(receipts)
             }
             .store(in: &cancellables)
+
+        viewModel.errorMessages
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] message in
+                self?.presentErrorAlert(message: message)
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Rendering

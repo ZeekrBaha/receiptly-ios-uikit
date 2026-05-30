@@ -4,13 +4,20 @@ import XCTest
 
 final class ReceiptListViewModelTests: XCTestCase {
 
+    private struct StoreError: Error {}
+
     private final class FakeReceiptStore: ReceiptStoring {
         let subject = CurrentValueSubject<[Receipt], Never>([])
         private(set) var deletedIDs: [UUID] = []
+        /// When true, `delete` throws so the error path can be exercised.
+        var deleteShouldThrow = false
 
         var receiptsPublisher: AnyPublisher<[Receipt], Never> { subject.eraseToAnyPublisher() }
         func save(_ receipt: Receipt) throws {}
-        func delete(id: UUID) throws { deletedIDs.append(id) }
+        func delete(id: UUID) throws {
+            if deleteShouldThrow { throw StoreError() }
+            deletedIDs.append(id)
+        }
         func allReceipts() -> [Receipt] { subject.value }
     }
 
@@ -90,5 +97,19 @@ final class ReceiptListViewModelTests: XCTestCase {
         viewModel.deleteReceipt(id: id)
 
         XCTAssertEqual(store.deletedIDs, [id])
+    }
+
+    func testDeleteFailureEmitsErrorMessage() {
+        let store = FakeReceiptStore()
+        store.deleteShouldThrow = true
+        let viewModel = ReceiptListViewModel(store: store)
+
+        var received: String?
+        let cancellable = viewModel.errorMessages.sink { received = $0 }
+        defer { cancellable.cancel() }
+
+        viewModel.deleteReceipt(id: UUID())
+
+        XCTAssertNotNil(received)
     }
 }

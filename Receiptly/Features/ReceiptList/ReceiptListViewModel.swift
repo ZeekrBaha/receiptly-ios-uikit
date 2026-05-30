@@ -6,6 +6,10 @@ import Foundation
 final class ReceiptListViewModel {
     @Published private(set) var receipts: [Receipt] = []
 
+    /// Emits a user-facing message when an action (e.g. delete) fails, so the
+    /// view can surface it instead of failing silently.
+    let errorMessages = PassthroughSubject<String, Never>()
+
     private let store: ReceiptStoring
     private let calendar: Calendar
     /// Injected so "this month" is deterministic in tests.
@@ -34,6 +38,10 @@ final class ReceiptListViewModel {
     }
 
     func deleteReceipt(id: UUID) {
-        try? store.delete(id: id)
+        do {
+            try store.delete(id: id)
+        } catch {
+            errorMessages.send("Couldn't delete this receipt. Please try again.")
+        }
     }
 }

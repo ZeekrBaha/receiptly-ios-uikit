@@ -46,12 +46,24 @@ final class ReceiptListCoordinator: Coordinator {
         )
         let editVC = ScanReviewViewController(viewModel: viewModel)
         editVC.onSave = { [weak self] updated, categoryChanged in
-            self?.persist(updated, categoryChanged: categoryChanged)
-            self?.navigationController.popViewController(animated: true)
+            guard let self else { return }
+            do {
+                try self.persist(updated, categoryChanged: categoryChanged)
+                self.navigationController.popViewController(animated: true)
+            } catch {
+                self.navigationController.presentErrorAlert(
+                    message: "Couldn't save your changes. Please try again.")
+            }
         }
         editVC.onDelete = { [weak self] toDelete in
-            try? self?.dependencies.receiptStore.delete(id: toDelete.id)
-            self?.navigationController.popViewController(animated: true)
+            guard let self else { return }
+            do {
+                try self.dependencies.receiptStore.delete(id: toDelete.id)
+                self.navigationController.popViewController(animated: true)
+            } catch {
+                self.navigationController.presentErrorAlert(
+                    message: "Couldn't delete this receipt. Please try again.")
+            }
         }
         navigationController.pushViewController(editVC, animated: true)
     }
@@ -98,14 +110,16 @@ final class ReceiptListCoordinator: Coordinator {
         do {
             try csv.write(to: url, atomically: true, encoding: .utf8)
         } catch {
+            navigationController.presentErrorAlert(
+                message: "Couldn't prepare the export file. Please try again.")
             return
         }
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         navigationController.present(activity, animated: true)
     }
 
-    private func persist(_ receipt: Receipt, categoryChanged: Bool) {
-        try? dependencies.receiptStore.save(receipt)
+    private func persist(_ receipt: Receipt, categoryChanged: Bool) throws {
+        try dependencies.receiptStore.save(receipt)
         if categoryChanged {
             dependencies.categorization.learn(keyword: receipt.merchant, category: receipt.category)
         }

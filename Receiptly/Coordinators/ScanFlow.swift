@@ -111,7 +111,15 @@ final class ScanFlow: NSObject, Coordinator {
     }
 
     private func save(_ receipt: Receipt, categoryChanged: Bool) {
-        try? dependencies.receiptStore.save(receipt)
+        do {
+            try dependencies.receiptStore.save(receipt)
+        } catch {
+            // Keep the review form up so the user's entry isn't lost; surface the
+            // failure on the presented form rather than dismissing silently.
+            navigationController.presentedViewController?
+                .presentErrorAlert(message: "Couldn't save this receipt. Please try again.")
+            return
+        }
         if categoryChanged {
             dependencies.categorization.learn(keyword: receipt.merchant, category: receipt.category)
         }
