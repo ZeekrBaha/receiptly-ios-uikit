@@ -1,0 +1,370 @@
+# Receiptly
+
+An offline receipt scanner for freelancers and small-business owners who need categorized expenses and tax-season CSV exports. Scan, auto-categorize, export—all on-device, no API, no backend.
+
+---
+
+## Screenshots
+
+| Empty List | Add Receipt (Sheet) | Manual Entry Form | Form Filled |
+|------------|-------------------|-----------------|-------------|
+| ![Empty](docs/screenshots/00_empty_list.png) | ![Add Sheet](docs/screenshots/01_add_sheet.png) | ![Form](docs/screenshots/02_review_form.png) | ![Filled](docs/screenshots/03_form_filled.png) |
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| UI | UIKit (programmatic, no storyboards) |
+| Architecture | MVVM-C (Coordinators) |
+| Reactive | Combine (`@Published`, `CurrentValueSubject`) |
+| Persistence | Core Data (local-only) |
+| OCR | Vision Framework (on-device) |
+| Camera | VisionKit (document scanner) + PhotosUI (import) |
+| Export | CSV via `UIActivityViewController` (share sheet) |
+| Tests | XCTest (45 unit tests, 100% passing) |
+| Project | XcodeGen (`project.yml`) |
+
+---
+
+## Architecture
+
+### MVVM-C (Model–View–ViewModel–Coordinator)
+
+```
+AppCoordinator (root: UIWindow + UINavigationController)
+ └─ AppDependencies (composition root)
+     ├── ReceiptStore (Core Data repository, Combine publisher)
+     ├── ImageStore (on-disk JPEG persistence)
+     ├── OCRService (Vision async pipeline)
+     ├── ReceiptParser (heuristics: merchant, date, total)
+     ├── CategorizationService (on-device rules + learned overrides)
+     ├── CSVExporter (RFC-4180 formatting)
+     └── MerchantRulesProvider (bundled rules loader)
+           │
+    ┌──────┴──────────────────────────────────────┐
+    │                                              │
+  ReceiptListCoordinator              ScanFlow (presented modal)
+   ├─ ReceiptListViewController        ├─ VNDocumentCameraViewController
+   │  + ReceiptListViewModel           ├─ PHPickerViewController
+   └─ ScanReviewViewController         └─ ScanReviewViewController
+      + ScanReviewViewModel               + ScanReviewViewModel
+```
+
+**Controllers** own navigation, no logic.  
+**ViewModels** hold @Published state, validate input, expose Combine bindings.  
+**Services** are protocol-backed for testability (production + fakes).  
+**Core Data** lives in a shared stack with in-memory test init.
+
+### Data flow: scan → save → list
+
+```
+1. VNDocumentCameraViewController  ──image──→  OCRService
+2. OCRService                      ──lines──→  ReceiptParser
+3. ReceiptParser                   ──fields──→ CategorizationService
+4. CategorizationService           ──category──→ ScanReviewViewController
+5. User reviews & confirms                           │
+                                                     ▼
+6. ScanReviewViewModel.makeReceipt()  ──→  ReceiptStore.save()
+7. ReceiptStore publishes (FRC + Combine)
+8. ReceiptListViewModel updates list  ──→  UITableViewDiffableDataSource
+9. List refreshes with new receipt
+```
+
+### On-device categorization (no API)
+
+**Built-in rules** (`merchant_rules.json`):
+```json
+{
+  "STARBUCKS": "meals",
+  "SHELL": "fuel",
+  "UBER": "travel",
+  "AMAZON": "office",
+  ...
+}
+```
+
+**Lookup logic:**
+1. Check user-learned overrides (Core Data `MerchantRuleEntity`)
+2. Scan built-in keyword table (case-insensitive substring match)
+3. Fall back to `.other` if no match
+
+**Learning:** When a user re-categorizes a receipt, the app saves `(merchantKeyword, category)` to Core Data so future scans of that merchant default to the chosen category.
+
+### CSV export
+
+```
+Date,Merchant,Category,Amount,Currency
+2024-03-05,Starbucks,Meals,5.40,USD
+2024-03-06,Shell,Fuel,42.50,USD
+```
+
+**Features:**
+- RFC-4180 compliant (quoted fields if contains comma/quote/newline)
+- Decimal amounts always 2 places, no grouping (machine-parseable)
+- Filterable by date range, category, tax year (in coordinator)
+- Exported via `UIActivityViewController` (share sheet)
+
+---
+
+## Core Models
+
+```swift
+// Public domain model (no UIKit / Core Data)
+struct Receipt: Hashable, Identifiable {
+    let id: UUID
+    var merchant: String
+    var date: Date
+    var total: Decimal
+    var currencyCode: String
+    var category: ExpenseCategory
+    var imageFilename: String?
+    var rawText: String?
+    var isCategoryUserSet: Bool
+    let createdAt: Date
+}
+
+enum ExpenseCategory: String, CaseIterable {
+    case meals, travel, fuel, lodging, office,
+         groceries, entertainment, utilities, other
+}
+
+// Parsed from OCR (fields optional)
+struct ParsedReceipt {
+    var merchant: String?
+    var date: Date?
+    var total: Decimal?
+}
+```
+
+---
+
+## Project Structure
+
+```
+Receiptly/
+├── App/
+│   ├── AppDelegate.swift
+│   ├── SceneDelegate.swift
+│   ├── AppCoordinator.swift       ← root, builds dependencies
+│   └── AppDependencies.swift      ← DI container
+├── Coordinators/
+│   ├── Coordinator.swift          ← protocol
+│   ├── ReceiptListCoordinator.swift
+│   └── ScanFlow.swift             ← capture → OCR → review → save
+├── Models/
+│   ├── Receipt.swift
+│   ├── ExpenseCategory.swift
+│   └── CurrencyFormatter.swift
+├── Services/
+│   ├── OCRService.swift           ← Vision on-device
+│   ├── ReceiptParser.swift        ← heuristics (merchant, date, total)
+│   ├── CategorizationService.swift ← on-device rules + learning
+│   ├── CSVExporter.swift          ← RFC-4180
+│   ├── ReceiptStore.swift         ← Core Data repository, Combine
+│   ├── ImageStore.swift           ← disk persistence
+│   ├── MerchantRuleStore.swift    ← Core Data override storage
+│   └── MerchantRulesProvider.swift ← JSON loader
+├── Features/
+│   ├── ReceiptList/
+│   │   ├── ReceiptListViewController.swift
+│   │   └── ReceiptListViewModel.swift
+│   └── ScanReview/
+│       ├── ScanReviewViewController.swift
+│       └── ScanReviewViewModel.swift
+├── Persistence/
+│   ├── CoreDataStack.swift        ← NSPersistentContainer, shared model
+│   ├── Receiptly.xcdatamodeld/
+│   │   └── Receiptly.xcdatamodel/contents  ← Core Data schema
+│   ├── ReceiptEntity.swift        ← managed object
+│   └── MerchantRuleEntity.swift   ← managed object
+├── Resources/
+│   ├── merchant_rules.json        ← 50+ keyword→category mappings
+│   └── Info.plist
+├── Tests/
+│   ├── ReceiptStoreTests.swift
+│   ├── ReceiptParserTests.swift
+│   ├── CategorizationServiceTests.swift
+│   ├── MerchantRuleStoreTests.swift
+│   ├── ScanReviewViewModelTests.swift
+│   ├── ReceiptListViewModelTests.swift
+│   ├── CSVExporterTests.swift
+│   └── MerchantRulesProviderTests.swift
+└── project.yml                    ← XcodeGen configuration
+```
+
+---
+
+## Testing Strategy
+
+**45 unit tests, all green:**
+
+| Module | Tests | What's Verified |
+|--------|-------|-----------------|
+| `ReceiptStore` | 5 | Core Data CRUD, dedup-by-id, date sort, Combine emissions |
+| `ReceiptParser` | 12 | Total vs subtotal, thousands separators, merchant, dates |
+| `CategorizationService` | 6 | Keyword match, case-insensitivity, override precedence |
+| `CSVExporter` | 6 | Header/rows, decimal formatting, RFC-4180 escaping |
+| `ScanReviewViewModel` | 9 | Form validation, category tracking, receipt construction |
+| `ReceiptListViewModel` | 3 | Store binding, running totals, delete forwarding |
+| `MerchantRuleStore` | 3 | Persistence, upsert, override matching |
+| `MerchantRulesProvider` | 1 | JSON bundle loading |
+
+**Test discipline:** All tests written **test-first (RED)**, watched fail, then implemented to pass (GREEN). Services behind protocols so ViewModels tested with fakes. Core Data tests use in-memory store. No simulator UI tests (logic verified by unit tests; system integration verified by running the app).
+
+---
+
+## Setup
+
+### Prerequisites
+
+- **Xcode 16** (iOS 17 SDK)
+- **XcodeGen**: `brew install xcodegen`
+
+### Installation
+
+```bash
+git clone <repo>
+cd Receiptly
+
+# Generate the Xcode project from project.yml
+xcodegen generate
+
+# Open and build
+open Receiptly.xcodeproj
+```
+
+**No external dependencies.** Pure Apple frameworks: UIKit, Combine, Core Data, Vision, VisionKit, PhotosUI.
+
+### Building & Running
+
+```bash
+# Build for simulator
+xcodebuild build \
+  -project Receiptly.xcodeproj \
+  -scheme Receiptly \
+  -destination "platform=iOS Simulator,name=iPhone 15 Pro Max"
+
+# Run tests
+xcodebuild test \
+  -project Receiptly.xcodeproj \
+  -scheme Receiptly \
+  -destination "platform=iOS Simulator,name=iPhone 15 Pro Max"
+  # Expected: 45 tests pass in ~0.05s
+```
+
+### From Xcode (interactive)
+
+1. `open Receiptly.xcodeproj`
+2. Select **Receiptly** scheme, iPhone 15 Pro Max simulator
+3. ⌘R to run, ⌘U to test
+
+---
+
+## Key Features
+
+### 1. Capture
+
+- **VisionKit document scanner** with auto-edge-detection for live scanning
+- **Photo library import** for existing receipt photos
+- **Manual entry** when OCR fails or you want to type
+
+### 2. OCR + Parsing
+
+- **Vision Framework** (on-device text recognition, no cloud)
+- **Heuristic parsing:**
+  - **Total:** prefer "TOTAL" / "AMOUNT DUE" lines; fall back to largest currency amount
+  - **Merchant:** first line containing letters
+  - **Date:** system `NSDataDetector` (handles MM/DD/YYYY, "Jan 5, 2024", etc.)
+
+### 3. Categorization
+
+- **Built-in 50+ keyword rules** (`merchant_rules.json`)
+- **User learning:** changing a category saves an override for that merchant
+- **Override precedence:** learned overrides > built-in rules > `.other`
+
+### 4. Review Form
+
+- **Editable fields:** merchant, amount, date, category
+- **Live validation:** Save enabled only when amount > 0 and merchant is non-blank
+- **Category picker:** dropdown showing all 9 categories
+- **User intent tracking:** `isCategoryUserSet` flag so coordinator can learn overrides
+
+### 5. List
+
+- **Running total** at the top (currency-formatted, synced to Core Data)
+- **Diffable data source** for smooth animations
+- **Swipe to delete**
+- **Tap to edit** (same form as create)
+- **Empty state** with call-to-action
+
+### 6. Export
+
+- **CSV output** with date-range, category, and year filters (via coordinator)
+- **Share sheet** (`UIActivityViewController`) for email, AirDrop, save to Files
+- **RFC-4180 compliance** (proper escaping for special characters)
+
+---
+
+## Design Decisions
+
+### Why on-device categorization?
+
+- **No API** = no keys to manage, no network calls, no backend cost
+- **Privacy** = receipts never leave the phone
+- **Learning** = overrides improve accuracy for the user's specific merchants
+- **Simplicity** = 50 hand-curated rules outperform half-built ML for this domain
+
+### Why Core Data?
+
+- **Local-first** = works offline
+- **Query-friendly** = fast filtering by date, category, merchant
+- **Image storage** = we keep images on disk and store only filenames in Core Data (keeps the store lean)
+
+### Why MVVM-C?
+
+- **Separation of concerns** = Views are passive, ViewModels are testable, Coordinators own navigation
+- **Combine** = reactive bindings without manual observation churn
+- **Protocol-backed services** = fake-friendly for unit tests
+
+---
+
+## Known Limitations (MVP scope)
+
+- **Single currency** (stores code but no FX conversion)
+- **No cloud sync** (local-only; could add CloudKit in v2)
+- **No PDF tax summary** (CSV export covers the use case)
+- **No OCR line-item extraction** (captures total only; user reviews the rest)
+- **No multi-image receipts** (one image per receipt; could support albums in v2)
+
+---
+
+## Future Ideas
+
+- CloudKit sync across devices
+- CSV import (upload old spreadsheets)
+- Barcode scanning (for simple checks)
+- Receipt templates (preset categories for frequent merchants)
+- Receipt sharing (send to accountant)
+- PDF tax summary with totals by category
+
+---
+
+## Commit History (TDD discipline)
+
+Every feature written **test-first**:
+1. Write failing tests (RED)
+2. Implement to pass (GREEN)
+3. Refactor if needed (maintain GREEN)
+
+Example commits:
+- `test(parser): add receipt parser tests` → `feat(parser): implement receipt parsing`
+- `test(store): add core data crud tests` → `feat(persistence): implement receipt store`
+- `test(viewmodel): add form validation tests` → `feat(ui): implement scan review viewmodel`
+
+---
+
+## License
+
+Unlicense (public domain)

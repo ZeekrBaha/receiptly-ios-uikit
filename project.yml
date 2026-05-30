@@ -1,0 +1,35 @@
+name: Receiptly
+options:
+  bundleIdPrefix: com.baha
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    GENERATE_INFOPLIST_FILE: "NO"
+targets:
+  Receiptly:
+    type: application
+    platform: iOS
+    sources:
+      - path: Receiptly
+    settings:
+      base:
+        INFOPLIST_FILE: Receiptly/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.baha.Receiptly
+        TARGETED_DEVICE_FAMILY: "1"
+  ReceiptlyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ReceiptlyTests
+    dependencies:
+      - target: Receiptly
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.baha.ReceiptlyTests
+        GENERATE_INFOPLIST_FILE: "YES"
