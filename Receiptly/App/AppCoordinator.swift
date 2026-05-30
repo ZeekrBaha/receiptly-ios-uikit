@@ -58,9 +58,10 @@ final class AppCoordinator: Coordinator {
             builtInRules: MerchantRulesProvider.loadBuiltInRules(),
             overrideStore: ruleStore
         )
+        let imageStore = ImageStore()
         return AppDependencies(
-            receiptStore: ReceiptStore(context: context),
-            imageStore: ImageStore(),
+            receiptStore: ReceiptStore(context: context, imageStore: imageStore),
+            imageStore: imageStore,
             ocrService: OCRService(),
             parser: ReceiptParser(),
             categorization: categorization,

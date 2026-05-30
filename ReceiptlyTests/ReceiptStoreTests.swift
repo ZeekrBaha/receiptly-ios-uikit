@@ -1,6 +1,16 @@
 import Combine
+import UIKit
 import XCTest
 @testable import Receiptly
+
+/// Records the filenames passed to `deleteImage` so tests can assert the store
+/// coordinates image cleanup. `save`/`loadImage` are unused here.
+private final class SpyImageStore: ImageStoring {
+    private(set) var deletedFilenames: [String] = []
+    func save(_ image: UIImage, id: UUID) throws -> String { "\(id.uuidString).jpg" }
+    func loadImage(filename: String) -> UIImage? { nil }
+    func deleteImage(filename: String) { deletedFilenames.append(filename) }
+}
 
 final class ReceiptStoreTests: XCTestCase {
     private var stack: CoreDataStack!
@@ -58,6 +68,30 @@ final class ReceiptStoreTests: XCTestCase {
         try store.delete(id: receipt.id)
 
         XCTAssertTrue(store.allReceipts().isEmpty)
+    }
+
+    func testDeleteRemovesAssociatedImageFile() throws {
+        let spy = SpyImageStore()
+        let store = ReceiptStore(context: stack.viewContext, imageStore: spy)
+        let receipt = Receipt(merchant: "Shell", date: Date(), total: 10, category: .fuel,
+                              imageFilename: "abc.jpg")
+        try store.save(receipt)
+
+        try store.delete(id: receipt.id)
+
+        XCTAssertEqual(spy.deletedFilenames, ["abc.jpg"])
+    }
+
+    func testDeleteWithoutImageDoesNotTouchImageStore() throws {
+        let spy = SpyImageStore()
+        let store = ReceiptStore(context: stack.viewContext, imageStore: spy)
+        let receipt = Receipt(merchant: "Shell", date: Date(), total: 10, category: .fuel,
+                              imageFilename: nil)
+        try store.save(receipt)
+
+        try store.delete(id: receipt.id)
+
+        XCTAssertTrue(spy.deletedFilenames.isEmpty)
     }
 
     func testReceiptsAreSortedByDateDescending() throws {

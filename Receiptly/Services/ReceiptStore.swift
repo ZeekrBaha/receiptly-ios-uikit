@@ -14,11 +14,13 @@ protocol ReceiptStoring {
 
 final class ReceiptStore: NSObject, ReceiptStoring {
     private let context: NSManagedObjectContext
+    private let imageStore: ImageStoring
     private let subject = CurrentValueSubject<[Receipt], Never>([])
     private let fetchedResultsController: NSFetchedResultsController<ReceiptEntity>
 
-    init(context: NSManagedObjectContext) {
+    init(context: NSManagedObjectContext, imageStore: ImageStoring = ImageStore()) {
         self.context = context
+        self.imageStore = imageStore
 
         let request = ReceiptEntity.fetchRequest()
         request.sortDescriptors = [
@@ -54,8 +56,14 @@ final class ReceiptStore: NSObject, ReceiptStoring {
 
     func delete(id: UUID) throws {
         guard let entity = try existingEntity(id: id) else { return }
+        // Capture the filename before the row is gone so we can clean up the
+        // image on disk; otherwise it would be orphaned forever.
+        let imageFilename = entity.imageFilename
         context.delete(entity)
         try context.save()
+        if let imageFilename {
+            imageStore.deleteImage(filename: imageFilename)
+        }
     }
 
     // MARK: - Mapping
