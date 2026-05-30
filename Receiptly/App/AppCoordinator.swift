@@ -15,12 +15,40 @@ final class AppCoordinator: Coordinator {
 
     func start() {
         let dependencies = makeDependencies()
+        if DemoDataSeeder.isEnabled {
+            DemoDataSeeder.seed(into: dependencies.receiptStore)
+        }
         let listCoordinator = ReceiptListCoordinator(
             navigationController: navigationController,
             dependencies: dependencies
         )
         childCoordinators.append(listCoordinator)
         listCoordinator.start()
+
+        if DemoDataSeeder.shouldShowAddForm {
+            DispatchQueue.main.async { [weak self] in
+                self?.presentDemoAddForm(dependencies: dependencies)
+            }
+        }
+    }
+
+    /// Presents the review form pre-populated as if OCR had read a receipt but was
+    /// unsure of the amount — used only for `-showAddForm` screenshots/QA.
+    private func presentDemoAddForm(dependencies: AppDependencies) {
+        let parsed = ParsedReceipt(merchant: "Whole Foods Market", date: Date(), total: nil)
+        let viewModel = ScanReviewViewModel(
+            parsed: parsed,
+            suggestedCategory: .groceries,
+            currencyCode: dependencies.currencyCode,
+            imageFilename: nil,
+            rawText: nil,
+            merchantUncertain: false,
+            totalUncertain: true
+        )
+        let reviewVC = ScanReviewViewController(viewModel: viewModel)
+        reviewVC.onCancel = { [weak self] in self?.navigationController.dismiss(animated: true) }
+        let nav = UINavigationController(rootViewController: reviewVC)
+        navigationController.present(nav, animated: true)
     }
 
     private func makeDependencies() -> AppDependencies {

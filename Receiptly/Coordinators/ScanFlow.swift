@@ -30,7 +30,7 @@ final class ScanFlow: NSObject, Coordinator {
         })
         sheet.addAction(UIAlertAction(title: "Enter Manually", style: .default) { [weak self] _ in
             self?.showReview(parsed: ParsedReceipt(merchant: nil, date: nil, total: nil),
-                             rawText: nil, imageFilename: nil, id: UUID())
+                             rawText: nil, imageFilename: nil, id: UUID(), fromOCR: false)
         })
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
             self?.onFinish?()
@@ -66,9 +66,10 @@ final class ScanFlow: NSObject, Coordinator {
             .sink(
                 receiveCompletion: { [weak self] completion in
                     if case .failure = completion {
-                        // OCR failed — let the user fill the form by hand.
+                        // OCR failed — let the user fill the form by hand, but flag
+                        // the fields as unread so they know nothing was captured.
                         self?.showReview(parsed: ParsedReceipt(merchant: nil, date: nil, total: nil),
-                                         rawText: nil, imageFilename: filename, id: id)
+                                         rawText: nil, imageFilename: filename, id: id, fromOCR: true)
                     }
                 },
                 receiveValue: { [weak self] lines in
@@ -76,13 +77,13 @@ final class ScanFlow: NSObject, Coordinator {
                     let parsed = self.dependencies.parser.parse(lines: lines)
                     self.showReview(parsed: parsed,
                                     rawText: lines.joined(separator: "\n"),
-                                    imageFilename: filename, id: id)
+                                    imageFilename: filename, id: id, fromOCR: true)
                 }
             )
             .store(in: &cancellables)
     }
 
-    private func showReview(parsed: ParsedReceipt, rawText: String?, imageFilename: String?, id: UUID) {
+    private func showReview(parsed: ParsedReceipt, rawText: String?, imageFilename: String?, id: UUID, fromOCR: Bool) {
         let searchText = parsed.merchant ?? rawText ?? ""
         let suggested = dependencies.categorization.category(for: searchText)
 
@@ -92,7 +93,10 @@ final class ScanFlow: NSObject, Coordinator {
             currencyCode: dependencies.currencyCode,
             imageFilename: imageFilename,
             rawText: rawText,
-            id: id
+            id: id,
+            // Only flag uncertainty for OCR-driven reviews where a field came back empty.
+            merchantUncertain: fromOCR && parsed.merchant == nil,
+            totalUncertain: fromOCR && parsed.total == nil
         )
         let reviewVC = ScanReviewViewController(viewModel: viewModel)
         reviewVC.onSave = { [weak self] receipt, categoryChanged in

@@ -6,9 +6,12 @@ An offline receipt scanner for freelancers and small-business owners who need ca
 
 ## Screenshots
 
-| Empty List | Add Receipt (Sheet) | Manual Entry Form | Form Filled |
-|------------|-------------------|-----------------|-------------|
-| ![Empty](docs/screenshots/00_empty_list.png) | ![Add Sheet](docs/screenshots/01_add_sheet.png) | ![Form](docs/screenshots/02_review_form.png) | ![Filled](docs/screenshots/03_form_filled.png) |
+Real captures from the iOS 17 simulator (deep-green design system, on an 8pt grid, with semantic colors for automatic Dark Mode).
+
+| Empty State | List with Expenses | Add / Review Form | Dark Mode |
+|-------------|--------------------|-------------------|-----------|
+| ![Empty state](docs/screenshots/00_empty_state.png) | ![List with data](docs/screenshots/01_list_with_data.png) | ![Add form](docs/screenshots/02_add_form.png) | ![Dark mode](docs/screenshots/03_dark_mode.png) |
+| Plain white total card, accent icon tile, primary "Scan a receipt" button + quiet "Enter manually" link. The export control is hidden when there are no receipts. | Accent-green hero card with the running monthly total in large monospaced text; category-colored icon tiles; right-aligned monospaced amounts; floating "+" button. | Grouped form. Fields OCR was unsure about get a warning tint + "Check this" marker — the app shows uncertainty instead of silently guessing. Sticky bottom bar carries the running total and the single primary **Save** action. | The same screens in Dark Mode — every color is a semantic asset color, so light/dark switch automatically. |
 
 ---
 
@@ -25,6 +28,27 @@ An offline receipt scanner for freelancers and small-business owners who need ca
 | Export | CSV via `UIActivityViewController` (share sheet) |
 | Tests | XCTest (45 unit tests, 100% passing) |
 | Project | XcodeGen (`project.yml`) |
+
+---
+
+## Design System
+
+The full design spec lives in [`docs/DESIGN_SPEC.md`](docs/DESIGN_SPEC.md). Tokens are defined once in `DesignTokens.swift` and backed by semantic asset colors (`Receiptly/Resources/Assets.xcassets`) so Dark Mode works automatically — no inline hex in views.
+
+| Token | Light | Role |
+|-------|-------|------|
+| Accent | `#0F6E56` | App-wide tint, hero card, primary buttons |
+| Accent light fill | `#E1F5EE` | Soft accent surfaces, empty-state icon tile |
+| Background | `#FAFAF8` | App background (never pure white) |
+| Surface | `#FFFFFF` | Cards and rows |
+| Text primary | `#16161A` | Titles, values |
+| Text secondary | `#6B6B70` | Captions, subtitles |
+
+- **Spacing** is on an 8pt grid (4 / 8 / 16 / 24 / 32) — no magic-number padding.
+- **Currency** uses monospaced digits (scaled with `UIFontMetrics`) so columns of money align and still respect Dynamic Type.
+- **Category icons** are colored tiles (fuel, meals, office, groceries, …) defined in `DesignTokens.CategoryColors`.
+- **Feedback:** a medium haptic fires on save, and the primary button has a subtle press-scale animation.
+- Verified against the iOS 17 simulator in light + dark and at the largest Dynamic Type size.
 
 ---
 

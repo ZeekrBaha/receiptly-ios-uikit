@@ -10,6 +10,11 @@ final class ScanReviewViewModel {
     @Published var category: ExpenseCategory
 
     let currencyCode: String
+    /// True when OCR could not confidently read the merchant, so the UI should
+    /// flag it for review instead of silently presenting a guess.
+    let merchantUncertain: Bool
+    /// True when OCR could not confidently read the amount.
+    let totalUncertain: Bool
     private let imageFilename: String?
     private let rawText: String?
     private let suggestedCategory: ExpenseCategory
@@ -22,6 +27,8 @@ final class ScanReviewViewModel {
         imageFilename: String?,
         rawText: String?,
         id: UUID = UUID(),
+        merchantUncertain: Bool = false,
+        totalUncertain: Bool = false,
         now: Date = Date()
     ) {
         self.currencyCode = currencyCode
@@ -29,11 +36,18 @@ final class ScanReviewViewModel {
         self.rawText = rawText
         self.suggestedCategory = suggestedCategory
         self.receiptID = id
+        self.merchantUncertain = merchantUncertain
+        self.totalUncertain = totalUncertain
 
         self.merchant = parsed.merchant ?? ""
         self.date = parsed.date ?? now
         self.totalText = parsed.total.map { NSDecimalNumber(decimal: $0).stringValue } ?? ""
         self.category = suggestedCategory
+    }
+
+    /// Running total, formatted for the sticky save bar.
+    var formattedTotal: String {
+        CurrencyFormatter.string(total ?? 0, code: currencyCode)
     }
 
     /// The entered amount, or nil if blank/invalid.
