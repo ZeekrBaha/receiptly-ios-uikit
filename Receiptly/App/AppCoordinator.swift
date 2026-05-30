@@ -15,6 +15,9 @@ final class AppCoordinator: Coordinator {
 
     func start() {
         let dependencies = makeDependencies()
+        if DemoDataSeeder.shouldReset {
+            DemoDataSeeder.reset(dependencies.receiptStore)
+        }
         if DemoDataSeeder.isEnabled {
             DemoDataSeeder.seed(into: dependencies.receiptStore)
         }

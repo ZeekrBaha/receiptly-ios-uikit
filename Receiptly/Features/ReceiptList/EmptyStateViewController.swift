@@ -66,6 +66,7 @@ final class EmptyStateViewController: UIViewController {
         config.imagePadding = DesignTokens.Spacing.sm
         scanButton.configuration = config
         scanButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        scanButton.accessibilityIdentifier = "scanReceiptButton"
         scanButton.addTarget(self, action: #selector(scanTapped), for: .touchUpInside)
 
         // Secondary link
@@ -74,6 +75,7 @@ final class EmptyStateViewController: UIViewController {
         manualButton.setTitle("Enter manually", for: .normal)
         manualButton.setTitleColor(DesignTokens.Colors.accent, for: .normal)
         manualButton.titleLabel?.font = DesignTokens.Typography.bodyFont
+        manualButton.accessibilityIdentifier = "enterManuallyButton"
         manualButton.addTarget(self, action: #selector(manualTapped), for: .touchUpInside)
 
         // Stack

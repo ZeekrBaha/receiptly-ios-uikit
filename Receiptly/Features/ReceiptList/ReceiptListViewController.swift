@@ -121,6 +121,8 @@ final class ReceiptListViewController: UIViewController {
         fabButton.setImage(UIImage(systemName: "plus"), for: .normal)
         fabButton.tintColor = .white
         fabButton.layer.cornerRadius = 28
+        fabButton.accessibilityIdentifier = "addReceiptButton"
+        fabButton.accessibilityLabel = "Add receipt"
         fabButton.addTarget(self, action: #selector(fabTapped), for: .touchUpInside)
 
         view.addSubview(fabButton)
@@ -212,9 +214,12 @@ final class ReceiptListViewController: UIViewController {
     }
 
     private func updateNavigationItems(isEmpty: Bool) {
-        navigationItem.rightBarButtonItem = isEmpty ? nil : UIBarButtonItem(
+        let exportItem = isEmpty ? nil : UIBarButtonItem(
             image: UIImage(systemName: "square.and.arrow.up"),
             style: .plain, target: self, action: #selector(exportTapped))
+        exportItem?.accessibilityIdentifier = "exportButton"
+        exportItem?.accessibilityLabel = "Export"
+        navigationItem.rightBarButtonItem = exportItem
     }
 
     // MARK: - Actions

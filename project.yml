@@ -33,3 +33,14 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.baha.ReceiptlyTests
         GENERATE_INFOPLIST_FILE: "YES"
+  ReceiptlyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ReceiptlyUITests
+    dependencies:
+      - target: Receiptly
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.baha.ReceiptlyUITests
+        GENERATE_INFOPLIST_FILE: "YES"

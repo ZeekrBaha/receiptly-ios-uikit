@@ -13,6 +13,18 @@ enum DemoDataSeeder {
         ProcessInfo.processInfo.arguments.contains("-showAddForm")
     }
 
+    /// When true, clears all receipts on launch so UI tests get a clean empty state.
+    static var shouldReset: Bool {
+        ProcessInfo.processInfo.arguments.contains("-uiTestReset")
+    }
+
+    /// Removes every receipt without seeding new ones.
+    static func reset(_ store: ReceiptStoring) {
+        for existing in store.allReceipts() {
+            try? store.delete(id: existing.id)
+        }
+    }
+
     static func seed(into store: ReceiptStoring) {
         // Clear any existing data so the demo state is deterministic.
         for existing in store.allReceipts() {

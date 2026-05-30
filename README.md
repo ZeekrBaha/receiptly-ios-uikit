@@ -26,7 +26,7 @@ Real captures from the iOS 17 simulator (deep-green design system, on an 8pt gri
 | OCR | Vision Framework (on-device) |
 | Camera | VisionKit (document scanner) + PhotosUI (import) |
 | Export | CSV via `UIActivityViewController` (share sheet) |
-| Tests | XCTest (45 unit tests, 100% passing) |
+| Tests | XCTest (61 unit + 5 UI tests, 100% passing) |
 | Project | XcodeGen (`project.yml`) |
 
 ---
@@ -206,15 +206,18 @@ Receiptly/
 ├── Resources/
 │   ├── merchant_rules.json        ← 50+ keyword→category mappings
 │   └── Info.plist
-├── Tests/
+├── ReceiptlyTests/
 │   ├── ReceiptStoreTests.swift
 │   ├── ReceiptParserTests.swift
 │   ├── CategorizationServiceTests.swift
 │   ├── MerchantRuleStoreTests.swift
 │   ├── ScanReviewViewModelTests.swift
 │   ├── ReceiptListViewModelTests.swift
+│   ├── ReceiptExportScopeTests.swift
 │   ├── CSVExporterTests.swift
 │   └── MerchantRulesProviderTests.swift
+├── ReceiptlyUITests/
+│   └── ReceiptlyUITests.swift     ← XCUITest end-to-end flows
 └── project.yml                    ← XcodeGen configuration
 ```
 
@@ -222,20 +225,23 @@ Receiptly/
 
 ## Testing Strategy
 
-**45 unit tests, all green:**
+**61 unit tests + 5 UI tests, all green:**
 
 | Module | Tests | What's Verified |
 |--------|-------|-----------------|
-| `ReceiptStore` | 5 | Core Data CRUD, dedup-by-id, date sort, Combine emissions |
-| `ReceiptParser` | 12 | Total vs subtotal, thousands separators, merchant, dates |
+| `ReceiptStore` | 7 | Core Data CRUD, dedup-by-id, date sort, Combine emissions, image-file cleanup on delete |
+| `ReceiptParser` | 19 | Total vs subtotal, thousands separators, currency symbols, comma decimals, refunds, cash/change lines, multi-page, merchant, dates |
 | `CategorizationService` | 6 | Keyword match, case-insensitivity, override precedence |
 | `CSVExporter` | 6 | Header/rows, decimal formatting, RFC-4180 escaping |
+| `ReceiptExportScope` | 4 | All-time, tax-year inclusion + half-open boundary, month scoping |
 | `ScanReviewViewModel` | 9 | Form validation, category tracking, receipt construction |
-| `ReceiptListViewModel` | 3 | Store binding, running totals, delete forwarding |
+| `ReceiptListViewModel` | 6 | Store binding, monthly vs lifetime totals, delete forwarding, error emission |
 | `MerchantRuleStore` | 3 | Persistence, upsert, override matching |
 | `MerchantRulesProvider` | 1 | JSON bundle loading |
 
-**Test discipline:** All tests written **test-first (RED)**, watched fail, then implemented to pass (GREEN). Services behind protocols so ViewModels tested with fakes. Core Data tests use in-memory store. No simulator UI tests (logic verified by unit tests; system integration verified by running the app).
+**UI tests (`ReceiptlyUITests`, XCUITest):** empty state (scan/manual buttons, export hidden), seeded list + export button, manual-entry Save disabled until valid, swipe-to-delete, and the export scope action sheet. Deterministic states are driven by launch arguments (`-seedDemoData`, `-uiTestReset`).
+
+**Test discipline:** Unit tests run against protocol-backed fakes and an in-memory Core Data store; the UI tests exercise the real app end-to-end on the simulator.
 
 ---
 
@@ -275,7 +281,7 @@ xcodebuild test \
   -project Receiptly.xcodeproj \
   -scheme Receiptly \
   -destination "platform=iOS Simulator,name=iPhone 15 Pro Max"
-  # Expected: 45 tests pass in ~0.05s
+  # Expected: 61 unit tests pass in ~0.05s; 5 UI tests in ~30s
 ```
 
 ### From Xcode (interactive)

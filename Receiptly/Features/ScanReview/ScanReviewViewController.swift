@@ -50,6 +50,7 @@ final class ScanReviewViewController: UIViewController {
 
     private func configureFields() {
         styleTextField(merchantField)
+        merchantField.accessibilityIdentifier = "merchantField"
         merchantField.placeholder = "e.g. Starbucks"
         merchantField.text = viewModel.merchant
         merchantField.addAction(UIAction { [weak self] _ in
@@ -57,6 +58,7 @@ final class ScanReviewViewController: UIViewController {
         }, for: .editingChanged)
 
         styleTextField(amountField)
+        amountField.accessibilityIdentifier = "amountField"
         amountField.placeholder = "0.00"
         amountField.keyboardType = .decimalPad
         amountField.font = DesignTokens.Typography.monospacedAmount(size: 17)
@@ -232,6 +234,7 @@ final class ScanReviewViewController: UIViewController {
         config.contentInsets = NSDirectionalEdgeInsets(
             top: 12, leading: DesignTokens.Spacing.lg, bottom: 12, trailing: DesignTokens.Spacing.lg)
         saveButton.configuration = config
+        saveButton.accessibilityIdentifier = "saveButton"
         saveButton.addAction(UIAction { [weak self] _ in self?.saveTapped() }, for: .touchUpInside)
         // Subtle press animation on the primary action.
         saveButton.addAction(UIAction { [weak self] _ in self?.animatePress(self?.saveButton) }, for: .touchDown)
