@@ -156,10 +156,10 @@ final class ReceiptListViewController: UIViewController {
     }
 
     private func updateTotalCard(with receipts: [Receipt]) {
-        let total = viewModel.total
+        let total = viewModel.monthlyTotal
         let amountText = CurrencyFormatter.string(total, code: currencyCode)
 
-        if receipts.isEmpty {
+        if total == 0 {
             totalCard.backgroundColor = DesignTokens.Colors.surfaceCard
             totalLabel.textColor = DesignTokens.Colors.textSecondary
             totalAmountLabel.textColor = DesignTokens.Colors.textPrimary

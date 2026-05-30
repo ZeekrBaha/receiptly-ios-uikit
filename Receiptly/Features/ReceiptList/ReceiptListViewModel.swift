@@ -7,17 +7,30 @@ final class ReceiptListViewModel {
     @Published private(set) var receipts: [Receipt] = []
 
     private let store: ReceiptStoring
+    private let calendar: Calendar
+    /// Injected so "this month" is deterministic in tests.
+    private let now: () -> Date
 
-    init(store: ReceiptStoring) {
+    init(store: ReceiptStoring, calendar: Calendar = .current, now: @escaping () -> Date = Date.init) {
         self.store = store
+        self.calendar = calendar
+        self.now = now
         // Both the real store (main-context FRC) and the test fake emit on the
         // main thread, so bind directly — no scheduler hop needed.
         store.receiptsPublisher.assign(to: &$receipts)
     }
 
-    /// Running total across all currently-listed receipts.
+    /// Lifetime total across all currently-listed receipts.
     var total: Decimal {
         receipts.reduce(Decimal(0)) { $0 + $1.total }
+    }
+
+    /// Total of receipts dated within the current calendar month — the value the
+    /// list's "Total this month" card shows.
+    var monthlyTotal: Decimal {
+        receipts
+            .filter { calendar.isDate($0.date, equalTo: now(), toGranularity: .month) }
+            .reduce(Decimal(0)) { $0 + $1.total }
     }
 
     func deleteReceipt(id: UUID) {

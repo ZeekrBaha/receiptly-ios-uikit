@@ -14,8 +14,25 @@ final class ReceiptListViewModelTests: XCTestCase {
         func allReceipts() -> [Receipt] { subject.value }
     }
 
-    private func receipt(_ merchant: String, _ total: Decimal) -> Receipt {
-        Receipt(merchant: merchant, date: Date(), total: total, category: .other)
+    private func receipt(_ merchant: String, _ total: Decimal, date: Date = Date()) -> Receipt {
+        Receipt(merchant: merchant, date: date, total: total, category: .other)
+    }
+
+    /// A fixed reference instant ("now") and a UTC calendar so "this month" is
+    /// deterministic regardless of when/where the tests run.
+    private var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func date(year: Int, month: Int, day: Int) -> Date {
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = 12
+        return utcCalendar.date(from: components)!
     }
 
     func testReceiptsReflectStoreEmissions() {
@@ -34,6 +51,35 @@ final class ReceiptListViewModelTests: XCTestCase {
         store.subject.send([receipt("A", Decimal(string: "3.50")!), receipt("B", Decimal(string: "6.50")!)])
 
         XCTAssertEqual(viewModel.total, Decimal(string: "10.00"))
+    }
+
+    func testMonthlyTotalIncludesOnlyCurrentMonthReceipts() {
+        let store = FakeReceiptStore()
+        let referenceNow = date(year: 2026, month: 5, day: 29)
+        let viewModel = ReceiptListViewModel(store: store, calendar: utcCalendar, now: { referenceNow })
+
+        store.subject.send([
+            receipt("ThisMonthA", Decimal(string: "10.00")!, date: date(year: 2026, month: 5, day: 1)),
+            receipt("ThisMonthB", Decimal(string: "5.50")!, date: date(year: 2026, month: 5, day: 28)),
+            receipt("LastMonth", Decimal(string: "99.00")!, date: date(year: 2026, month: 4, day: 30)),
+            receipt("LastYearSameMonth", Decimal(string: "7.00")!, date: date(year: 2025, month: 5, day: 15))
+        ])
+
+        XCTAssertEqual(viewModel.monthlyTotal, Decimal(string: "15.50"))
+        // Lifetime total still sums everything.
+        XCTAssertEqual(viewModel.total, Decimal(string: "121.50"))
+    }
+
+    func testMonthlyTotalIsZeroWhenNoReceiptsInCurrentMonth() {
+        let store = FakeReceiptStore()
+        let referenceNow = date(year: 2026, month: 5, day: 29)
+        let viewModel = ReceiptListViewModel(store: store, calendar: utcCalendar, now: { referenceNow })
+
+        store.subject.send([
+            receipt("LastMonth", Decimal(string: "42.00")!, date: date(year: 2026, month: 4, day: 30))
+        ])
+
+        XCTAssertEqual(viewModel.monthlyTotal, Decimal(0))
     }
 
     func testDeleteForwardsToStore() {
