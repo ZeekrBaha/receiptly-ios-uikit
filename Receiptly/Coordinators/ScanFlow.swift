@@ -18,6 +18,8 @@ final class ScanFlow: NSObject, Coordinator {
         self.dependencies = dependencies
     }
 
+    /// Presents the full set of add options (scan / import / manual). Used by the
+    /// list's floating "+" button.
     func start() {
         let sheet = UIAlertController(title: "Add Receipt", message: nil, preferredStyle: .actionSheet)
         if VNDocumentCameraViewController.isSupported {
@@ -29,14 +31,30 @@ final class ScanFlow: NSObject, Coordinator {
             self?.presentPhotoPicker()
         })
         sheet.addAction(UIAlertAction(title: "Enter Manually", style: .default) { [weak self] _ in
-            self?.showReview(parsed: ParsedReceipt(merchant: nil, date: nil, total: nil),
-                             rawText: nil, imageFilename: nil, id: UUID(), fromOCR: false)
+            self?.startManualEntry()
         })
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
             self?.onFinish?()
         })
         sheet.popoverPresentationController?.sourceView = navigationController.view
         navigationController.present(sheet, animated: true)
+    }
+
+    /// Goes straight to capture — the camera scanner when available, otherwise the
+    /// photo picker. Used by the empty state's prominent "Scan a receipt" button.
+    func startScan() {
+        if VNDocumentCameraViewController.isSupported {
+            presentScanner()
+        } else {
+            presentPhotoPicker()
+        }
+    }
+
+    /// Opens the review form with empty fields for hand entry. Used by the empty
+    /// state's "Enter manually" link so it no longer routes through the scan sheet.
+    func startManualEntry() {
+        showReview(parsed: ParsedReceipt(merchant: nil, date: nil, total: nil),
+                   rawText: nil, imageFilename: nil, id: UUID(), fromOCR: false)
     }
 
     // MARK: - Capture

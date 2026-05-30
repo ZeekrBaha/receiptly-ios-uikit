@@ -6,7 +6,12 @@ import UIKit
 final class ReceiptListViewController: UIViewController {
     private enum Section { case main }
 
+    /// Floating "+" button — shows the full add-options sheet.
     var onAdd: (() -> Void)?
+    /// Empty-state "Scan a receipt" — jumps straight to capture.
+    var onScan: (() -> Void)?
+    /// Empty-state "Enter manually" — opens the blank review form directly.
+    var onManualEntry: (() -> Void)?
     /// Passes the tapped bar-button item so the coordinator can anchor an iPad
     /// popover from it.
     var onExport: ((UIBarButtonItem) -> Void)?
@@ -188,8 +193,8 @@ final class ReceiptListViewController: UIViewController {
         if isEmpty {
             if emptyStateViewController == nil {
                 let empty = EmptyStateViewController()
-                empty.onScanTapped = { [weak self] in self?.fabTapped() }
-                empty.onManualEntryTapped = { [weak self] in self?.fabTapped() }
+                empty.onScanTapped = { [weak self] in self?.onScan?() }
+                empty.onManualEntryTapped = { [weak self] in self?.onManualEntry?() }
                 addChild(empty)
                 empty.view.frame = tableView.bounds
                 tableView.backgroundView = empty.view

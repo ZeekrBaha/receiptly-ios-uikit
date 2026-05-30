@@ -17,6 +17,8 @@ final class ReceiptListCoordinator: Coordinator {
         let viewModel = ReceiptListViewModel(store: dependencies.receiptStore)
         let listVC = ReceiptListViewController(viewModel: viewModel, currencyCode: dependencies.currencyCode)
         listVC.onAdd = { [weak self] in self?.startScanFlow() }
+        listVC.onScan = { [weak self] in self?.startScanFlow(directTo: .scan) }
+        listVC.onManualEntry = { [weak self] in self?.startScanFlow(directTo: .manualEntry) }
         listVC.onExport = { [weak self] sender in self?.exportCSV(from: sender) }
         listVC.onSelect = { [weak self] receipt in self?.showEdit(receipt) }
         navigationController.setViewControllers([listVC], animated: false)
@@ -24,13 +26,25 @@ final class ReceiptListCoordinator: Coordinator {
 
     // MARK: - Add
 
-    private func startScanFlow() {
+    /// How to begin the add flow. The floating "+" button shows all options;
+    /// the empty state's buttons jump straight to capture or manual entry.
+    private enum AddEntry {
+        case options
+        case scan
+        case manualEntry
+    }
+
+    private func startScanFlow(directTo entry: AddEntry = .options) {
         let flow = ScanFlow(navigationController: navigationController, dependencies: dependencies)
         flow.onFinish = { [weak self, weak flow] in
             self?.childCoordinators.removeAll { $0 === flow }
         }
         childCoordinators.append(flow)
-        flow.start()
+        switch entry {
+        case .options: flow.start()
+        case .scan: flow.startScan()
+        case .manualEntry: flow.startManualEntry()
+        }
     }
 
     // MARK: - Edit
