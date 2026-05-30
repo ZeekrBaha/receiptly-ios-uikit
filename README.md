@@ -13,6 +13,11 @@ Real captures from the iOS 17 simulator (deep-green design system, on an 8pt gri
 | ![Empty state](docs/screenshots/00_empty_state.png) | ![List with data](docs/screenshots/01_list_with_data.png) | ![Add form](docs/screenshots/02_add_form.png) | ![Dark mode](docs/screenshots/03_dark_mode.png) |
 | Plain white total card, accent icon tile, primary "Scan a receipt" button + quiet "Enter manually" link. The export control is hidden when there are no receipts. | Accent-green hero card with the running monthly total in large monospaced text; category-colored icon tiles; right-aligned monospaced amounts; floating "+" button. | Grouped form. Fields OCR was unsure about get a warning tint + "Check this" marker — the app shows uncertainty instead of silently guessing. Sticky bottom bar carries the running total and the single primary **Save** action. | The same screens in Dark Mode — every color is a semantic asset color, so light/dark switch automatically. |
 
+| Export Scope |
+|--------------|
+| ![Export options](docs/screenshots/04_export_options.png) |
+| Tapping the share icon opens an action sheet to scope the CSV export — **all receipts**, **this month**, or a specific **tax year** (current or previous). |
+
 ---
 
 ## Tech Stack

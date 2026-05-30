@@ -22,6 +22,15 @@ final class ReceiptListCoordinator: Coordinator {
         listVC.onExport = { [weak self] sender in self?.exportCSV(from: sender) }
         listVC.onSelect = { [weak self] receipt in self?.showEdit(receipt) }
         navigationController.setViewControllers([listVC], animated: false)
+
+        if DemoDataSeeder.shouldShowExportOptions {
+            // Present the real export sheet once the list (and its export button)
+            // is on screen — used only for `-showExportOptions` screenshots/QA.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak listVC] in
+                guard let self, let sender = listVC?.navigationItem.rightBarButtonItem else { return }
+                self.exportCSV(from: sender)
+            }
+        }
     }
 
     // MARK: - Add

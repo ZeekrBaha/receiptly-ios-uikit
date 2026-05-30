@@ -18,6 +18,7 @@ for arg in "${@:2}"; do
   case "$arg" in
     --seed) SEED="$SEED -seedDemoData YES" ;;
     --addform) SEED="$SEED -showAddForm YES" ;;
+    --exportoptions) SEED="$SEED -showExportOptions YES" ;;
     --dark) APPEARANCE="dark" ;;
     --reset) RESET="yes" ;;
   esac

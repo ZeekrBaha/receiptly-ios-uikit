@@ -13,6 +13,11 @@ enum DemoDataSeeder {
         ProcessInfo.processInfo.arguments.contains("-showAddForm")
     }
 
+    /// When true, the app presents the export scope sheet on launch (for screenshots).
+    static var shouldShowExportOptions: Bool {
+        ProcessInfo.processInfo.arguments.contains("-showExportOptions")
+    }
+
     /// When true, clears all receipts on launch so UI tests get a clean empty state.
     static var shouldReset: Bool {
         ProcessInfo.processInfo.arguments.contains("-uiTestReset")
