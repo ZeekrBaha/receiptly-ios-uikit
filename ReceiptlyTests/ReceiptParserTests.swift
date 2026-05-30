@@ -31,6 +31,44 @@ final class ReceiptParserTests: XCTestCase {
         XCTAssertNil(parsed.total)
     }
 
+    func testParsesCurrencySymbolPrefixedAmounts() {
+        XCTAssertEqual(parser.parse(lines: ["TOTAL $5.40"]).total, Decimal(string: "5.40"))
+        XCTAssertEqual(parser.parse(lines: ["TOTAL £12.99"]).total, Decimal(string: "12.99"))
+    }
+
+    func testParsesEuropeanCommaDecimal() {
+        XCTAssertEqual(parser.parse(lines: ["TOTAL 3,50"]).total, Decimal(string: "3.50"))
+    }
+
+    func testParsesEuropeanThousandsAndCommaDecimal() {
+        // 1.250,00 → one thousand two hundred fifty.
+        XCTAssertEqual(parser.parse(lines: ["TOTAL 1.250,00"]).total, Decimal(string: "1250.00"))
+    }
+
+    func testParsesNegativeRefundTotal() {
+        XCTAssertEqual(parser.parse(lines: ["REFUND", "TOTAL -5.40"]).total, Decimal(string: "-5.40"))
+    }
+
+    func testAmountPaidLineCountsAsTotal() {
+        let parsed = parser.parse(lines: ["SUBTOTAL 10.00", "TAX 1.50", "AMOUNT PAID 11.50"])
+        XCTAssertEqual(parsed.total, Decimal(string: "11.50"))
+    }
+
+    func testCashAndChangeLinesIgnoredInFallback() {
+        // No explicit total line: the $20 cash tendered and $15.50 change must not
+        // beat the actual item total.
+        let parsed = parser.parse(lines: ["Espresso 4.50", "CASH 20.00", "CHANGE 15.50"])
+        XCTAssertEqual(parsed.total, Decimal(string: "4.50"))
+    }
+
+    func testMultiPagePicksGrandTotalAcrossPages() {
+        let parsed = parser.parse(lines: [
+            "STORE — PAGE 1", "Item 12.00", "SUBTOTAL 12.00",
+            "STORE — PAGE 2", "TAX 1.00", "TOTAL 13.00"
+        ])
+        XCTAssertEqual(parsed.total, Decimal(string: "13.00"))
+    }
+
     // MARK: - Merchant
 
     func testMerchantIsFirstLineContainingLetters() {
