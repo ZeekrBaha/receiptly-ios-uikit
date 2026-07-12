@@ -286,8 +286,13 @@ xcodebuild test \
   -project Receiptly.xcodeproj \
   -scheme Receiptly \
   -destination "platform=iOS Simulator,name=iPhone 15 Pro Max"
-  # Expected: 61 unit tests pass in ~0.05s; 5 UI tests in ~30s
+  # 66 tests (61 unit + 5 UI), verified passing via a real xcodebuild run
 ```
+
+### Lint / CI
+
+- `SwiftLint` (`.swiftlint.yml`): `min_length: 1` for identifiers (matches existing short param names like `of`), `type_body_length`/`line_length` thresholds nudged to fit existing files. Run: `swiftlint lint Receiptly`.
+- `.github/workflows/ci.yml`: GitHub Actions (macOS runner) runs `xcodegen generate` → `swiftlint lint` → `xcodebuild test` on every push/PR.
 
 ### From Xcode (interactive)
 
@@ -386,17 +391,17 @@ xcodebuild test \
 
 ---
 
-## Commit History (TDD discipline)
+## Commit History
 
-Every feature written **test-first**:
-1. Write failing tests (RED)
-2. Implement to pass (GREEN)
-3. Refactor if needed (maintain GREEN)
-
-Example commits:
-- `test(parser): add receipt parser tests` → `feat(parser): implement receipt parsing`
-- `test(store): add core data crud tests` → `feat(persistence): implement receipt store`
-- `test(viewmodel): add form validation tests` → `feat(ui): implement scan review viewmodel`
+The initial commit lands the app and its test suite together, so this isn't a
+red/green TDD trail from the first line of code. What the history does show is
+real review-driven hardening after that: each fix pairs with the behavior it
+protects — `Scope the "Total this month" card to the current month`, `Add real
+export scoping (all / month / tax year) and fix README claim`, `Surface save /
+delete / export failures instead of swallowing them`, `Delete a receipt's
+image file when the receipt is deleted`, `Harden the receipt parser:
+currencies, comma decimals, refunds, cash lines`. "Well-tested and
+iteratively hardened" is the accurate claim here, not "TDD-driven."
 
 ---
 
