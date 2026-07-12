@@ -154,6 +154,8 @@ final class ReceiptListViewController: UIViewController {
 
     private func makeDataSource() -> UITableViewDiffableDataSource<Section, Receipt> {
         UITableViewDiffableDataSource(tableView: tableView) { [currencyCode] tableView, indexPath, receipt in
+            // Safe: ReceiptCell is registered for this reuseID; a mismatch is a programmer error.
+            // swiftlint:disable:next force_cast
             let cell = tableView.dequeueReusableCell(withIdentifier: ReceiptCell.reuseID, for: indexPath) as! ReceiptCell
             cell.configure(with: receipt, currencyCode: currencyCode)
             return cell

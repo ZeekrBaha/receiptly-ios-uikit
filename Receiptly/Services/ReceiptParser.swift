@@ -18,6 +18,9 @@ struct ReceiptParser: ReceiptParsing {
     // optional thousands separators (1,250.00 / 1.250,00), an optional leading
     // currency symbol, and an optional minus sign for refunds. Requiring the two
     // trailing cents keeps us from grabbing phone numbers / quantities.
+    // Safe: pattern is a static, hand-verified literal — a compile failure here would be a
+    // programmer error caught by any test run, not a runtime input-dependent failure.
+    // swiftlint:disable:next force_try
     private static let amountRegex = try! NSRegularExpression(
         pattern: #"-?[$£€]?\s?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}|-?[$£€]?\s?\d+[.,]\d{2}"#
     )
@@ -83,8 +86,8 @@ struct ReceiptParser: ReceiptParsing {
     private func amounts(in line: String) -> [Decimal] {
         let range = NSRange(line.startIndex..<line.endIndex, in: line)
         return Self.amountRegex.matches(in: line, range: range).compactMap { match in
-            guard let r = Range(match.range, in: line) else { return nil }
-            return decimal(from: String(line[r]))
+            guard let matchRange = Range(match.range, in: line) else { return nil }
+            return decimal(from: String(line[matchRange]))
         }
     }
 
